@@ -10,13 +10,19 @@
     <!-- Google Fonts: Zen Maru Gothic (丸くてかわいい日本語フォント) -->
     <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
     <style>
-        body {
+        html, body {
             font-family: 'Zen Maru Gothic', sans-serif;
             background: linear-gradient(135deg, #fff5f5 0%, #fffbeb 50%, #f0fdf4 100%);
-            min-height: 100vh;
-            overflow-x: hidden;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            overscroll-behavior: none;
+            touch-action: manipulation;
             user-select: none;
             -webkit-tap-highlight-color: transparent;
+            position: fixed;
+            width: 100%;
+            inset: 0;
         }
 
         /* ぽよんと弾むアニメーション */
@@ -66,6 +72,7 @@
         .btn-3d {
             transition: all 0.1s;
             box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+            touch-action: manipulation;
         }
         .btn-3d:active {
             transform: translateY(4px);
@@ -394,9 +401,4 @@
                     cell.classList.remove('border-dashed');
                     cell.classList.add('border-pink-400', 'bg-yellow-50');
                     if (isNew && i === data.count - 1) {
-                        cell.classList.add('animate-pop');
-                    }
-                } else {
-                    cell.innerHTML = `<span class="text-xs font-bold text-pink-200">${i + 1}</span>`;
-                }
-                stampGrid.appendChi
+                        cell.classList
