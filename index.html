@@ -142,31 +142,6 @@
 </head>
 <body class="flex flex-col items-center justify-between p-4 md:p-6">
 
-    <!-- ヘッダー（スコアとサウンド切り替え） -->
-    <header class="w-full max-w-2xl flex items-center justify-between bg-white/80 backdrop-blur-sm rounded-full px-5 py-3 shadow-md border-2 border-orange-200 mb-4">
-        <div class="flex items-center gap-2">
-            <span class="text-2xl md:text-3xl animate-float">🌈</span>
-            <h1 class="text-xl md:text-2xl font-black text-orange-500 tracking-wide">たしざん ランド</h1>
-        </div>
-        
-        <div class="flex items-center gap-2 md:gap-3">
-            <!-- スタンプちょうボタン -->
-            <button id="stampBookBtn" class="flex items-center gap-1 bg-pink-100 px-3 py-1 rounded-full border-2 border-pink-300 hover:bg-pink-200 transition cursor-pointer" aria-label="スタンプちょうをひらく">
-                <span class="text-xl">🛑</span>
-                <span class="hidden sm:inline text-sm font-black text-pink-600">ひょうしき</span>
-            </button>
-            <!-- あつめたおほしさま -->
-            <div class="flex items-center gap-1 bg-yellow-100 px-3 py-1 rounded-full border-2 border-yellow-300">
-                <span class="text-xl">⭐</span>
-                <span id="scoreDisplay" class="text-xl font-black text-yellow-600">0</span>
-            </div>
-            <!-- おと ON/OFF -->
-            <button id="soundToggle" class="w-10 h-10 rounded-full bg-sky-100 border-2 border-sky-300 flex items-center justify-center text-xl hover:bg-sky-200 transition cursor-pointer" aria-label="おとのきりかえ">
-                🔊
-            </button>
-        </div>
-    </header>
-
     <!-- メインのゲームエリア -->
     <main class="w-full max-w-2xl flex-1 flex flex-col items-center justify-center">
         
@@ -281,8 +256,6 @@
         const answerSlot = document.getElementById('answerSlot');
         const feedbackText = document.getElementById('feedbackText');
         const choicesContainer = document.getElementById('choicesContainer');
-        const scoreDisplay = document.getElementById('scoreDisplay');
-        const soundToggle = document.getElementById('soundToggle');
         const replayAbacusBtn = document.getElementById('replayAbacusBtn');
 
         // そろばんの玉
@@ -295,7 +268,6 @@
         ];
 
         // スタンプ帳の要素
-        const stampBookBtn = document.getElementById('stampBookBtn');
         const stampModal = document.getElementById('stampModal');
         const closeStampModal = document.getElementById('closeStampModal');
         const okStampBtn = document.getElementById('okStampBtn');
@@ -401,4 +373,51 @@
                     cell.classList.remove('border-dashed');
                     cell.classList.add('border-pink-400', 'bg-yellow-50');
                     if (isNew && i === data.count - 1) {
-                        cell.classList
+                        cell.classList.add('animate-pop');
+                    }
+                } else {
+                    cell.innerHTML = `<span class="text-xs font-bold text-pink-200">${i + 1}</span>`;
+                }
+                stampGrid.appendChild(cell);
+            }
+
+            if (isNew) {
+                const earned = roadSignStamps[(data.count - 1 + roadSignStamps.length) % roadSignStamps.length];
+                stampMessage.textContent = `「${earned.name}」の ひょうしきを ゲット！ やったね！`;
+            } else {
+                const remain = QUESTIONS_PER_STAMP - (data.progress || 0);
+                stampMessage.textContent = `つぎの ひょうしきまで あと ${remain}もん！`;
+            }
+        }
+
+        function openStampModal(isNew = false) {
+            renderStampBook(isNew);
+            stampModal.classList.remove('hidden');
+        }
+
+        // --- 効果音（Web Audio API） ---
+        let audioCtx = null;
+
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) {
+                        audioCtx = new AudioContextClass();
+                    }
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    const res = audioCtx.resume();
+                    if (res && typeof res.catch === 'function') {
+                        res.catch(() => {});
+                    }
+                }
+            } catch (e) {
+                audioCtx = null;
+            }
+        }
+
+        function playTone(freq, type, duration, startTime = 0) {
+            try {
+                if (!soundEnabled || !audioCtx) return;
+                co
