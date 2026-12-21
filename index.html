@@ -1,0 +1,402 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>たしざん ランド</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Zen Maru Gothic (丸くてかわいい日本語フォント) -->
+    <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background: linear-gradient(135deg, #fff5f5 0%, #fffbeb 50%, #f0fdf4 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* ぽよんと弾むアニメーション */
+        @keyframes popIn {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.1); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* ぴょこんと揺れる（間違えた時用） */
+        @keyframes wiggle {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            50% { transform: translateX(8px); }
+            75% { transform: translateX(-4px); }
+        }
+        .animate-wiggle {
+            animation: wiggle 0.4s ease-in-out;
+        }
+
+        /* ふわふわ浮くアニメーション */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        /* 紙吹雪のアニメーション */
+        @keyframes confetti-fall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti {
+            position: fixed;
+            top: 0;
+            pointer-events: none;
+            z-index: 50;
+            animation: confetti-fall 2.5s linear forwards;
+        }
+
+        /* ボタンの立体感 */
+        .btn-3d {
+            transition: all 0.1s;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
+        }
+
+        /* そろばんの玉のスタイル */
+        .abacus-frame {
+            position: relative;
+            background: #fef3c7;
+            border: 5px solid #92400e;
+            border-radius: 16px;
+            box-shadow: inset 0 4px 10px rgba(0,0,0,0.18), 0 6px 12px rgba(0,0,0,0.1);
+            width: 140px;
+            height: 220px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+        /* 縦の竹ひご（軸） */
+        .abacus-pole {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 10px;
+            background: linear-gradient(90deg, #b45309 0%, #fde68a 45%, #78350f 100%);
+            transform: translateX(-50%);
+            z-index: 0;
+        }
+        /* 横の梁（はり） */
+        .abacus-beam {
+            position: absolute;
+            top: 64px;
+            left: 0;
+            right: 0;
+            height: 14px;
+            background: linear-gradient(180deg, #451a03 0%, #78350f 50%, #271002 100%);
+            z-index: 2;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+        }
+        /* 本物のそろばんの玉（ひし形っぽい丸み） */
+        .soroban-bead {
+            position: absolute;
+            left: 50%;
+            width: 78px;
+            height: 26px;
+            margin-left: -39px;
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 48%, #92400e 52%, #78350f 100%);
+            border-radius: 40% / 50%;
+            box-shadow: inset 0 2px 3px rgba(255,255,255,0.5), 0 3px 5px rgba(0,0,0,0.35);
+            z-index: 1;
+            transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        /* 五珠の位置 */
+        .bead-5 { top: 6px; }
+        .bead-5.active { transform: translateY(32px); }
+
+        /* 一珠の位置（4つ） */
+        .bead-1-0 { top: 104px; }
+        .bead-1-1 { top: 132px; }
+        .bead-1-2 { top: 160px; }
+        .bead-1-3 { top: 188px; }
+        .bead-1.active { transform: translateY(-24px); }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-4 md:p-6">
+
+    <!-- ヘッダー（スコアとサウンド切り替え） -->
+    <header class="w-full max-w-2xl flex items-center justify-between bg-white/80 backdrop-blur-sm rounded-full px-5 py-3 shadow-md border-2 border-orange-200 mb-4">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl md:text-3xl animate-float">🌈</span>
+            <h1 class="text-xl md:text-2xl font-black text-orange-500 tracking-wide">たしざん ランド</h1>
+        </div>
+        
+        <div class="flex items-center gap-2 md:gap-3">
+            <!-- スタンプちょうボタン -->
+            <button id="stampBookBtn" class="flex items-center gap-1 bg-pink-100 px-3 py-1 rounded-full border-2 border-pink-300 hover:bg-pink-200 transition cursor-pointer" aria-label="スタンプちょうをひらく">
+                <span class="text-xl">🛑</span>
+                <span class="hidden sm:inline text-sm font-black text-pink-600">ひょうしき</span>
+            </button>
+            <!-- あつめたおほしさま -->
+            <div class="flex items-center gap-1 bg-yellow-100 px-3 py-1 rounded-full border-2 border-yellow-300">
+                <span class="text-xl">⭐</span>
+                <span id="scoreDisplay" class="text-xl font-black text-yellow-600">0</span>
+            </div>
+            <!-- おと ON/OFF -->
+            <button id="soundToggle" class="w-10 h-10 rounded-full bg-sky-100 border-2 border-sky-300 flex items-center justify-center text-xl hover:bg-sky-200 transition cursor-pointer" aria-label="おとのきりかえ">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- メインのゲームエリア -->
+    <main class="w-full max-w-2xl flex-1 flex flex-col items-center justify-center">
+        
+        <!-- スタート画面 -->
+        <div id="startScreen" class="w-full bg-white rounded-3xl p-8 md:p-10 shadow-xl border-4 border-pink-200 text-center flex flex-col items-center gap-6 animate-pop">
+            <div class="text-6xl md:text-7xl flex gap-4 animate-float">
+                <span>🍎</span><span>➕</span><span>🍓</span>
+            </div>
+            <h2 class="text-3xl md:text-4xl font-black text-pink-500 leading-snug">
+                いっしょに<br>たしざん あそぼう！
+            </h2>
+            <p class="text-gray-600 text-lg font-bold">
+                ぜんぶで いくつに なるかな？<br>
+                せいかいすると ⭐が もらえるよ！
+            </p>
+            <button id="startBtn" class="btn-3d bg-gradient-to-b from-pink-400 to-pink-500 text-white text-2xl md:text-3xl font-black px-12 py-4 rounded-full border-4 border-white shadow-lg hover:from-pink-300 hover:to-pink-400 cursor-pointer">
+                はじめる！
+            </button>
+        </div>
+
+        <!-- クイズ画面（最初は非表示） -->
+        <div id="quizScreen" class="hidden w-full flex flex-col items-center gap-5">
+            
+            <!-- もんだいカード -->
+            <div class="w-full bg-white rounded-3xl p-5 md:p-8 shadow-xl border-4 border-sky-200 flex flex-col items-center gap-5">
+                
+                <!-- そろばんエリア（本物の1けたそろばん） -->
+                <div class="flex flex-col items-center gap-3">
+                    <div class="abacus-frame" id="sorobanFrame" aria-label="そろばん">
+                        <div class="abacus-pole"></div>
+                        <div class="abacus-beam"></div>
+                        <!-- 五珠 -->
+                        <div id="bead5" class="soroban-bead bead-5"></div>
+                        <!-- 一珠（上から1〜4番目） -->
+                        <div id="bead1-0" class="soroban-bead bead-1 bead-1-0"></div>
+                        <div id="bead1-1" class="soroban-bead bead-1 bead-1-1"></div>
+                        <div id="bead1-2" class="soroban-bead bead-1 bead-1-2"></div>
+                        <div id="bead1-3" class="soroban-bead bead-1 bead-1-3"></div>
+                    </div>
+                    <button id="replayAbacusBtn" class="hidden bg-amber-100 hover:bg-amber-200 text-amber-800 border-2 border-amber-300 font-black text-sm px-4 py-1.5 rounded-full transition cursor-pointer">
+                        🔄 もういちど みる
+                    </button>
+                </div>
+
+                <!-- すうじの式 -->
+                <div class="flex items-center justify-center gap-3 md:gap-5 text-5xl md:text-7xl font-black text-gray-700 bg-sky-50 px-6 py-3 rounded-2xl border-2 border-sky-100">
+                    <span id="num1Text" class="text-orange-500">2</span>
+                    <span class="text-sky-400 text-4xl md:text-6xl">＋</span>
+                    <span id="num2Text" class="text-green-500">3</span>
+                    <span class="text-sky-400 text-4xl md:text-6xl">＝</span>
+                    <span id="answerSlot" class="text-pink-500 min-w-[1.2em] text-center bg-white rounded-xl border-4 border-dashed border-pink-300 px-2">？</span>
+                </div>
+
+                <!-- ヒント・メッセージ表示 -->
+                <p id="feedbackText" class="text-xl md:text-2xl font-black text-gray-500 h-8 flex items-center justify-center">
+                    ぜんぶで いくつかな？
+                </p>
+            </div>
+
+            <!-- こたえのボタン（4択） -->
+            <div id="choicesContainer" class="w-full grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-4">
+                <!-- JSでボタンを生成 -->
+            </div>
+
+            <!-- つぎへボタン（正解した時だけ出る） -->
+            <div id="nextBtnContainer" class="hidden w-full flex justify-center mt-2 animate-pop">
+                <button id="nextBtn" class="btn-3d bg-gradient-to-b from-green-400 to-green-500 text-white text-2xl md:text-3xl font-black px-10 py-4 rounded-full border-4 border-white cursor-pointer">
+                    つぎの もんだい ➡️
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- フッター -->
+    <footer class="w-full text-center text-gray-400 text-sm font-bold mt-6">
+        5さいからの たのしい さんすうあぷり
+    </footer>
+
+    <!-- スタンプ帳モーダル -->
+    <div id="stampModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 md:p-8 w-full max-w-md border-4 border-pink-300 shadow-2xl flex flex-col items-center gap-4 animate-pop">
+            <div class="flex items-center justify-between w-full">
+                <h2 class="text-2xl font-black text-pink-500 flex items-center gap-2">
+                    <span>🛑</span> ひょうしき スタンプ
+                </h2>
+                <button id="closeStampModal" class="w-10 h-10 rounded-full bg-gray-100 text-gray-500 font-black text-xl hover:bg-gray-200 cursor-pointer">×</button>
+            </div>
+            <p class="text-gray-600 font-bold text-center text-sm md:text-base">
+                10もん せいかいすると ひょうしきスタンプが もらえるよ！<br>
+                <span id="stampMessage" class="text-pink-500"></span>
+            </p>
+            <!-- スタンプのマス（10こ） -->
+            <div id="stampGrid" class="grid grid-cols-5 gap-2 md:gap-3 w-full bg-pink-50 p-4 rounded-2xl border-2 border-pink-200">
+                <!-- JSで10マス生成 -->
+            </div>
+            <button id="okStampBtn" class="btn-3d bg-gradient-to-b from-pink-400 to-pink-500 text-white text-xl font-black px-8 py-3 rounded-full border-4 border-white cursor-pointer mt-2">
+                とじる
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- 要素の取得 ---
+        const startScreen = document.getElementById('startScreen');
+        const quizScreen = document.getElementById('quizScreen');
+        const startBtn = document.getElementById('startBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const nextBtnContainer = document.getElementById('nextBtnContainer');
+        const num1Text = document.getElementById('num1Text');
+        const num2Text = document.getElementById('num2Text');
+        const answerSlot = document.getElementById('answerSlot');
+        const feedbackText = document.getElementById('feedbackText');
+        const choicesContainer = document.getElementById('choicesContainer');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const soundToggle = document.getElementById('soundToggle');
+        const replayAbacusBtn = document.getElementById('replayAbacusBtn');
+
+        // そろばんの玉
+        const bead5 = document.getElementById('bead5');
+        const bead1s = [
+            document.getElementById('bead1-0'),
+            document.getElementById('bead1-1'),
+            document.getElementById('bead1-2'),
+            document.getElementById('bead1-3')
+        ];
+
+        // スタンプ帳の要素
+        const stampBookBtn = document.getElementById('stampBookBtn');
+        const stampModal = document.getElementById('stampModal');
+        const closeStampModal = document.getElementById('closeStampModal');
+        const okStampBtn = document.getElementById('okStampBtn');
+        const stampGrid = document.getElementById('stampGrid');
+        const stampMessage = document.getElementById('stampMessage');
+
+        // --- ゲームの状態 ---
+        let score = 0;
+        let currentNum1 = 0;
+        let currentNum2 = 0;
+        let currentAnswer = 0;
+        let isAnswered = false;
+        let soundEnabled = true;
+
+        const STAMP_STORAGE_KEY = 'tashizan_land_stamps_v2';
+        const QUESTIONS_PER_STAMP = 10;
+
+        // 道路標識のSVGイラスト（10種類）
+        const roadSignStamps = [
+            {
+                name: 'とまれ',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><polygon points="50,92 8,16 92,16" fill="#dc2626" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/><polygon points="50,82 18,22 82,22" fill="#dc2626"/><text x="50" y="47" font-size="16" font-weight="900" fill="#ffffff" text-anchor="middle" font-family="sans-serif">とまれ</text></svg>`
+            },
+            {
+                name: 'しんにゅうきんし',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><circle cx="50" cy="50" r="44" fill="#dc2626" stroke="#ffffff" stroke-width="5"/><rect x="18" y="40" width="64" height="20" rx="4" fill="#ffffff"/></svg>`
+            },
+            {
+                name: 'おうだんほどう',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><polygon points="50,6 94,50 50,94 6,50" fill="#2563eb" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/><rect x="26" y="64" width="12" height="8" fill="#ffffff"/><rect x="44" y="64" width="12" height="8" fill="#ffffff"/><rect x="62" y="64" width="12" height="8" fill="#ffffff"/><circle cx="50" cy="34" r="6" fill="#ffffff"/><path d="M50 42 L44 58 M50 42 L57 58 M42 47 L58 47" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg>`
+            },
+            {
+                name: 'そくど 30',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><circle cx="50" cy="50" r="42" fill="#ffffff" stroke="#dc2626" stroke-width="11"/><text x="50" y="64" font-size="38" font-weight="900" fill="#1e3a8a" text-anchor="middle" font-family="sans-serif">30</text></svg>`
+            },
+            {
+                name: 'しんごうき',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><polygon points="50,8 92,50 50,92 8,50" fill="#facc15" stroke="#1f2937" stroke-width="5" stroke-linejoin="round"/><rect x="38" y="26" width="24" height="48" rx="6" fill="#1f2937"/><circle cx="50" cy="37" r="5" fill="#ef4444"/><circle cx="50" cy="50" r="5" fill="#facc15"/><circle cx="50" cy="63" r="5" fill="#22c55e"/></svg>`
+            },
+            {
+                name: 'ふみきり',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><polygon points="50,8 92,50 50,92 8,50" fill="#facc15" stroke="#1f2937" stroke-width="5" stroke-linejoin="round"/><rect x="32" y="38" width="36" height="22" rx="4" fill="#1f2937"/><rect x="36" y="42" width="12" height="8" fill="#facc15"/><rect x="52" y="42" width="12" height="8" fill="#facc15"/><rect x="44" y="30" width="6" height="8" fill="#1f2937"/><circle cx="38" cy="64" r="5" fill="#1f2937"/><circle cx="62" cy="64" r="5" fill="#1f2937"/></svg>`
+            },
+            {
+                name: 'ちゅうしゃきんし',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><circle cx="50" cy="50" r="42" fill="#2563eb" stroke="#dc2626" stroke-width="11"/><line x1="22" y1="22" x2="78" y2="78" stroke="#dc2626" stroke-width="11" stroke-linecap="round"/></svg>`
+            },
+            {
+                name: 'いっぽうつうこう',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><rect x="10" y="24" width="80" height="52" rx="8" fill="#2563eb" stroke="#ffffff" stroke-width="4"/><path d="M24 50 L68 50 M54 34 L72 50 L54 66" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            },
+            {
+                name: 'がっこうあり',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><polygon points="50,8 92,50 50,92 8,50" fill="#facc15" stroke="#1f2937" stroke-width="5" stroke-linejoin="round"/><circle cx="42" cy="34" r="5" fill="#1f2937"/><circle cx="60" cy="38" r="4.5" fill="#1f2937"/><path d="M42 40 L42 56 L36 70 M42 56 L49 70 M34 46 L50 46" stroke="#1f2937" stroke-width="4.5" stroke-linecap="round"/><path d="M60 44 L60 58 L55 70 M60 58 L66 70 M53 50 L67 50" stroke="#1f2937" stroke-width="4" stroke-linecap="round"/></svg>`
+            },
+            {
+                name: 'けいじょう',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full p-0.5"><circle cx="50" cy="50" r="42" fill="#2563eb" stroke="#ffffff" stroke-width="5"/><polygon points="50,24 72,70 50,58 28,70" fill="#ffffff"/></svg>`
+            }
+        ];
+
+        function loadStamps() {
+            try {
+                const raw = localStorage.getItem(STAMP_STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) {
+                // 読み込み不可の場合は初期値
+            }
+            return { count: 0, progress: 0 };
+        }
+
+        function saveStamps(data) {
+            try {
+                localStorage.setItem(STAMP_STORAGE_KEY, JSON.stringify(data));
+            } catch (e) {
+                // 保存できない環境は無視
+            }
+        }
+
+        // 10もん正解するごとに道路標識スタンプを押す
+        function checkAndAwardQuestionStamp() {
+            const data = loadStamps();
+            data.progress = (data.progress || 0) + 1;
+            if (data.progress >= QUESTIONS_PER_STAMP) {
+                data.progress = 0;
+                data.count = (data.count % roadSignStamps.length) + 1;
+                saveStamps(data);
+                return true; // 新しくスタンプをもらった！
+            }
+            saveStamps(data);
+            return false;
+        }
+
+        function renderStampBook(isNew = false) {
+            const data = loadStamps();
+            stampGrid.innerHTML = '';
+            for (let i = 0; i < roadSignStamps.length; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'aspect-square rounded-xl bg-white border-2 border-dashed border-pink-300 flex items-center justify-center p-1 shadow-inner';
+                if (i < data.count) {
+                    cell.innerHTML = roadSignStamps[i].svg;
+                    cell.title = roadSignStamps[i].name;
+                    cell.classList.remove('border-dashed');
+                    cell.classList.add('border-pink-400', 'bg-yellow-50');
+                    if (isNew && i === data.count - 1) {
+                        cell.classList.add('animate-pop');
+                    }
+                } else {
+                    cell.innerHTML = `<span class="text-xs font-bold text-pink-200">${i + 1}</span>`;
+                }
+                stampGrid.appendChi
