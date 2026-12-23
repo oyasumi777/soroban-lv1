@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -143,10 +142,11 @@
 <body class="flex flex-col items-center justify-between p-4 md:p-6">
 
     <!-- メインのゲームエリア -->
-    <main class="w-full max-w-2xl flex-1 flex flex-col items-center justify-center">
-        
+    <!-- 画面が小さいとき（iPadの横向きなど）はこの中だけスクロールできる -->
+    <main class="w-full max-w-2xl flex-1 min-h-0 overflow-y-auto flex flex-col items-center">
+
         <!-- スタート画面 -->
-        <div id="startScreen" class="w-full bg-white rounded-3xl p-8 md:p-10 shadow-xl border-4 border-pink-200 text-center flex flex-col items-center gap-6 animate-pop">
+        <div id="startScreen" class="my-auto w-full bg-white rounded-3xl p-8 md:p-10 shadow-xl border-4 border-pink-200 text-center flex flex-col items-center gap-6 animate-pop">
             <div class="text-6xl md:text-7xl flex gap-4 animate-float">
                 <span>🍎</span><span>➕</span><span>🍓</span>
             </div>
@@ -160,10 +160,13 @@
             <button id="startBtn" class="btn-3d bg-gradient-to-b from-pink-400 to-pink-500 text-white text-2xl md:text-3xl font-black px-12 py-4 rounded-full border-4 border-white shadow-lg hover:from-pink-300 hover:to-pink-400 cursor-pointer">
                 はじめる！
             </button>
+            <button id="openStampBtn" class="bg-pink-50 hover:bg-pink-100 text-pink-500 border-2 border-pink-200 font-black text-base px-5 py-2 rounded-full transition cursor-pointer">
+                📒 スタンプちょうを みる
+            </button>
         </div>
 
         <!-- クイズ画面（最初は非表示） -->
-        <div id="quizScreen" class="hidden w-full flex flex-col items-center gap-5">
+        <div id="quizScreen" class="hidden my-auto py-2 w-full flex flex-col items-center gap-5">
             
             <!-- もんだいカード -->
             <div class="w-full bg-white rounded-3xl p-5 md:p-8 shadow-xl border-4 border-sky-200 flex flex-col items-center gap-5">
@@ -420,4 +423,285 @@
         function playTone(freq, type, duration, startTime = 0) {
             try {
                 if (!soundEnabled || !audioCtx) return;
-                co
+                const now = audioCtx.currentTime + startTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(0.25, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.05);
+            } catch (e) {
+                // 音が出せない環境では何もしない
+            }
+        }
+
+        function playClick() {
+            playTone(660, 'sine', 0.08);
+        }
+
+        // そろばんの玉が動く「カチッ」という音
+        function playBead() {
+            playTone(1200, 'triangle', 0.05);
+            playTone(900, 'triangle', 0.05, 0.05);
+        }
+
+        function playCorrect() {
+            playTone(523, 'sine', 0.18, 0);     // ド
+            playTone(659, 'sine', 0.18, 0.12);  // ミ
+            playTone(784, 'sine', 0.18, 0.24);  // ソ
+            playTone(1047, 'sine', 0.35, 0.36); // 高いド
+        }
+
+        function playWrong() {
+            playTone(220, 'square', 0.15, 0);
+            playTone(180, 'square', 0.25, 0.15);
+        }
+
+        // スタンプをもらった時のファンファーレ
+        function playFanfare() {
+            const notes = [523, 659, 784, 659, 784, 1047];
+            notes.forEach((f, i) => playTone(f, 'triangle', 0.22, i * 0.13));
+        }
+
+        // --- そろばん ---
+        // value（0〜9）の数をそろばんの玉で表す
+        function setAbacus(value) {
+            bead5.classList.toggle('active', value >= 5);
+            const ones = value % 5;
+            bead1s.forEach((bead, i) => bead.classList.toggle('active', i < ones));
+        }
+
+        // アニメーション用のタイマー（途中でやめられるように覚えておく）
+        let abacusTimers = [];
+
+        function clearAbacusTimers() {
+            abacusTimers.forEach(id => clearTimeout(id));
+            abacusTimers = [];
+        }
+
+        function later(fn, ms) {
+            abacusTimers.push(setTimeout(fn, ms));
+        }
+
+        // 0 → 1つめの数 → こたえ の順に玉を動かして見せる
+        function playAbacusAnimation() {
+            clearAbacusTimers();
+            replayAbacusBtn.classList.add('hidden');
+            setAbacus(0);
+            later(() => {
+                setAbacus(currentNum1);
+                playBead();
+                if (!isAnswered) feedbackText.textContent = `まず ${currentNum1} を いれるよ`;
+            }, 500);
+            later(() => {
+                setAbacus(currentAnswer);
+                playBead();
+                if (!isAnswered) feedbackText.textContent = `${currentNum2} を たすと…`;
+            }, 1800);
+            later(() => {
+                replayAbacusBtn.classList.remove('hidden');
+                if (!isAnswered) feedbackText.textContent = 'ぜんぶで いくつかな？';
+            }, 3000);
+        }
+
+        // --- もんだい ---
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // こたえ と、近い数の まちがい 3つ を まぜて 4択を作る
+        function makeChoices(answer) {
+            const candidates = [];
+            for (let d = -3; d <= 3; d++) {
+                const v = answer + d;
+                if (d !== 0 && v >= 1 && v <= 10) candidates.push(v);
+            }
+            shuffle(candidates);
+            return shuffle([answer, ...candidates.slice(0, 3)]);
+        }
+
+        const choiceColors = [
+            'from-orange-300 to-orange-400',
+            'from-sky-300 to-sky-400',
+            'from-green-300 to-green-400',
+            'from-purple-300 to-purple-400'
+        ];
+
+        const praiseWords = [
+            'せいかい！ すごいね！ ⭐',
+            'やったね！ だいせいかい！ ⭐',
+            'かんぺき！ ⭐',
+            'よくできました！ ⭐'
+        ];
+
+        const FEEDBACK_BASE = 'text-xl md:text-2xl font-black h-8 flex items-center justify-center';
+
+        function setFeedback(text, colorClass) {
+            feedbackText.className = `${FEEDBACK_BASE} ${colorClass}`;
+            feedbackText.textContent = text;
+        }
+
+        function renderChoices() {
+            choicesContainer.innerHTML = '';
+            makeChoices(currentAnswer).forEach((value, i) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `btn-3d bg-gradient-to-b ${choiceColors[i]} text-white text-5xl md:text-6xl font-black py-4 md:py-5 rounded-3xl border-4 border-white cursor-pointer`;
+                btn.textContent = value;
+                btn.addEventListener('click', () => handleAnswer(btn, value));
+                choicesContainer.appendChild(btn);
+            });
+        }
+
+        let lastQuestion = '';
+
+        // 1けたのそろばんで表せるように、こたえは 9 まで
+        function newQuestion() {
+            let a, b;
+            do {
+                a = randInt(1, 8);
+                b = randInt(1, 9 - a);
+            } while (`${a}+${b}` === lastQuestion);
+            lastQuestion = `${a}+${b}`;
+
+            currentNum1 = a;
+            currentNum2 = b;
+            currentAnswer = a + b;
+            isAnswered = false;
+
+            num1Text.textContent = a;
+            num2Text.textContent = b;
+            answerSlot.textContent = '？';
+            answerSlot.classList.remove('animate-pop');
+            nextBtnContainer.classList.add('hidden');
+            setFeedback('そろばんを みてね', 'text-gray-500');
+
+            renderChoices();
+            playAbacusAnimation();
+        }
+
+        // ある要素のアニメーションを最初からもう一度うごかす
+        function restartAnimation(el, className) {
+            el.classList.remove(className);
+            void el.offsetWidth; // ブラウザにリセットを気づかせるおまじない
+            el.classList.add(className);
+        }
+
+        function handleAnswer(btn, value) {
+            if (isAnswered) return;
+            initAudio();
+
+            if (value === currentAnswer) {
+                isAnswered = true;
+                score++;
+
+                // そろばんは こたえの形で止める
+                clearAbacusTimers();
+                setAbacus(currentAnswer);
+                replayAbacusBtn.classList.remove('hidden');
+
+                answerSlot.textContent = currentAnswer;
+                restartAnimation(answerSlot, 'animate-pop');
+                setFeedback(praiseWords[randInt(0, praiseWords.length - 1)], 'text-pink-500');
+
+                choicesContainer.querySelectorAll('button').forEach(b => {
+                    b.disabled = true;
+                    if (b !== btn) b.classList.add('opacity-30');
+                });
+                btn.classList.add('ring-8', 'ring-yellow-300');
+
+                playCorrect();
+                launchConfetti();
+
+                const gotStamp = checkAndAwardQuestionStamp();
+                nextBtnContainer.classList.remove('hidden');
+                restartAnimation(nextBtnContainer, 'animate-pop');
+
+                if (gotStamp) {
+                    setTimeout(() => {
+                        playFanfare();
+                        openStampModal(true);
+                    }, 1200);
+                }
+            } else {
+                btn.disabled = true;
+                btn.classList.add('opacity-30');
+                restartAnimation(btn, 'animate-wiggle');
+                setFeedback('おしい！ そろばんを よく みてね', 'text-sky-500');
+                playWrong();
+            }
+        }
+
+        // --- 紙吹雪 ---
+        function launchConfetti() {
+            const colors = ['#f472b6', '#facc15', '#4ade80', '#60a5fa', '#fb923c', '#a78bfa'];
+            for (let i = 0; i < 30; i++) {
+                const piece = document.createElement('div');
+                const size = randInt(8, 14);
+                piece.className = 'confetti';
+                piece.style.left = `${Math.random() * 100}vw`;
+                piece.style.width = `${size}px`;
+                piece.style.height = `${Math.round(size * 0.6)}px`;
+                piece.style.background = colors[i % colors.length];
+                piece.style.borderRadius = '2px';
+                piece.style.animationDelay = `${Math.random() * 0.4}s`;
+                piece.style.animationDuration = `${2 + Math.random()}s`;
+                piece.style.animationFillMode = 'both';
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 3600);
+            }
+        }
+
+        // --- ボタンの動き ---
+        startBtn.addEventListener('click', () => {
+            initAudio();
+            playClick();
+            startScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            newQuestion();
+        });
+
+        nextBtn.addEventListener('click', () => {
+            initAudio();
+            playClick();
+            newQuestion();
+        });
+
+        replayAbacusBtn.addEventListener('click', () => {
+            initAudio();
+            playClick();
+            playAbacusAnimation();
+        });
+
+        document.getElementById('openStampBtn').addEventListener('click', () => {
+            initAudio();
+            playClick();
+            openStampModal(false);
+        });
+
+        function closeStamp() {
+            stampModal.classList.add('hidden');
+        }
+
+        closeStampModal.addEventListener('click', closeStamp);
+        okStampBtn.addEventListener('click', closeStamp);
+        // 黒い背景のところを押しても とじる
+        stampModal.addEventListener('click', (e) => {
+            if (e.target === stampModal) closeStamp();
+        });
+    </script>
+</body>
+</html>
